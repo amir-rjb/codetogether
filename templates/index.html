@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeTogether</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">&lt;/&gt;</span><span>CodeTogether</span></div>
+    <div class="top-actions">
+      <span id="connection" class="connection offline"><i></i> Connecting…</span>
+      <button id="saveBtn" class="save-btn">Save file</button>
+    </div>
+  </header>
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="side-heading">WORKSPACE</div>
+      <div class="file-row"><span class="file-icon">PY</span><span>workspace.py</span></div>
+      <div class="side-heading people-heading">COLLABORATORS <span id="userCount">0</span></div>
+      <ul id="userList" class="user-list"><li class="muted">Connecting…</li></ul>
+      <div class="sidebar-note"><strong>Local workspace</strong>
+        <p>Anyone on the same trusted Wi-Fi network can join using this computer’s local IP address.</p>
+      </div>
+    </aside>
+    <section class="editor-area">
+      <div class="tabbar"><span class="tab active"><span class="file-icon">PY</span> workspace.py</span></div>
+      <div class="editor-toolbar"><span>workspace.py</span><span id="syncStatus">Waiting for connection</span></div>
+      <div class="editor-wrap">
+        <div id="lineNumbers" class="line-numbers">1</div>
+        <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"
+          autocorrect="off" aria-label="Shared code editor" disabled></textarea>
+      </div>
+      <footer class="statusbar"><span>Python · UTF-8</span><span id="revision">Revision 0</span></footer>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
