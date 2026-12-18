@@ -7,6 +7,12 @@ const userCount = document.getElementById("userCount");
 const revisionLabel = document.getElementById("revision");
 const toast = document.getElementById("toast");
 const saveBtn = document.getElementById("saveBtn");
+const runBtn = document.getElementById("runBtn");
+const languageSelect = document.getElementById("languageSelect");
+const languageStatus = document.getElementById("languageStatus");
+const stdinInput = document.getElementById("stdinInput");
+const output = document.getElementById("output");
+const runStatus = document.getElementById("runStatus");
 
 let socket = null, revision = 0, applyingRemoteChange = false, sendTimer = null;
 let username = localStorage.getItem("codetogether_username");
@@ -22,7 +28,7 @@ function showToast(message) {
 }
 function updateLineNumbers() {
   const count = editor.value.split("\\n").length;
-  lineNumbers.textContent = Array.from({length:count}, (_,i) => i+1).join("\\n");
+  lineNumbers.textContent = Array.from({length: count}, (_, i) => i + 1).join("\\n");
   lineNumbers.scrollTop = editor.scrollTop;
 }
 function setUsers(users) {
@@ -48,7 +54,7 @@ function connect() {
     connection.innerHTML = "<i></i> Connected";
     syncStatus.textContent = "Joining workspace…";
     editor.disabled = false;
-    socket.send(JSON.stringify({type:"join", username}));
+    socket.send(JSON.stringify({type: "join", username}));
   });
   socket.addEventListener("message", event => {
     let message; try { message = JSON.parse(event.data); } catch { return; }
@@ -82,8 +88,10 @@ editor.addEventListener("input", () => {
   if (applyingRemoteChange || !socket || socket.readyState !== WebSocket.OPEN) return;
   syncStatus.textContent = "Sending changes…"; clearTimeout(sendTimer);
   sendTimer = setTimeout(() => {
-    socket.send(JSON.stringify({type:"edit", content:editor.value, base_revision:revision}));
-    syncStatus.textContent = "Changes sent";
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({type: "edit", content: editor.value, base_revision: revision}));
+      syncStatus.textContent = "Changes sent";
+    }
   }, 100);
 });
 editor.addEventListener("scroll", () => lineNumbers.scrollTop = editor.scrollTop);
@@ -96,12 +104,49 @@ editor.addEventListener("keydown", event => {
 });
 saveBtn.addEventListener("click", async () => {
   try {
-    const response = await fetch("/save", {method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({content:editor.value})});
+    const response = await fetch("/save", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({content: editor.value})});
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Save failed");
     showToast(`Saved as ${result.file}`);
   } catch (error) { showToast(error.message); }
+});
+languageSelect.addEventListener("change", () => {
+  languageStatus.textContent = languageSelect.options[languageSelect.selectedIndex].text + " · UTF-8";
+});
+runBtn.addEventListener("click", async () => {
+  runBtn.disabled = true;
+  runBtn.textContent = "Running…";
+  runStatus.textContent = "Executing in sandbox";
+  output.textContent = "Starting isolated container…";
+  try {
+    const response = await fetch("/run", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        language: languageSelect.value,
+        code: editor.value,
+        stdin: stdinInput.value
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Execution failed");
+    const sections = [];
+    if (result.stdout) sections.push(result.stdout);
+    if (result.stderr) sections.push("[stderr]\n" + result.stderr);
+    if (!sections.length) sections.push("(no output)");
+    if (result.truncated) sections.push("\n[Output truncated]");
+    output.textContent = sections.join("\n");
+    runStatus.textContent = `Exit ${result.exit_code} · ${result.duration_ms} ms`;
+    runStatus.className = result.exit_code === 0 ? "run-success" : "run-error";
+  } catch (error) {
+    output.textContent = error.message;
+    runStatus.textContent = "Run failed";
+    runStatus.className = "run-error";
+  } finally {
+    runBtn.disabled = false;
+    runBtn.textContent = "▶ Run code";
+  }
 });
 connect();
