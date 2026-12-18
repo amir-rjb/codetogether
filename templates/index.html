@@ -11,28 +11,46 @@
     <div class="brand"><span class="brand-mark">&lt;/&gt;</span><span>CodeTogether</span></div>
     <div class="top-actions">
       <span id="connection" class="connection offline"><i></i> Connecting…</span>
-      <button id="saveBtn" class="save-btn">Save file</button>
+      <button id="saveBtn" class="secondary-btn">Save file</button>
     </div>
   </header>
   <main class="layout">
     <aside class="sidebar">
       <div class="side-heading">WORKSPACE</div>
-      <div class="file-row"><span class="file-icon">PY</span><span>workspace.py</span></div>
+      <div class="file-row"><span class="file-icon">PY</span><span>Shared editor</span></div>
       <div class="side-heading people-heading">COLLABORATORS <span id="userCount">0</span></div>
       <ul id="userList" class="user-list"><li class="muted">Connecting…</li></ul>
       <div class="sidebar-note"><strong>Local workspace</strong>
-        <p>Anyone on the same trusted Wi-Fi network can join using this computer’s local IP address.</p>
+        <p>Share this page with people on your trusted local network. Run code only in the isolated runner.</p>
       </div>
     </aside>
     <section class="editor-area">
-      <div class="tabbar"><span class="tab active"><span class="file-icon">PY</span> workspace.py</span></div>
-      <div class="editor-toolbar"><span>workspace.py</span><span id="syncStatus">Waiting for connection</span></div>
+      <div class="tabbar"><span class="tab active"><span class="file-icon">CODE</span> workspace</span></div>
+      <div class="editor-toolbar"><span>Shared source editor</span><span id="syncStatus">Waiting for connection</span></div>
       <div class="editor-wrap">
         <div id="lineNumbers" class="line-numbers">1</div>
         <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off"
           autocorrect="off" aria-label="Shared code editor" disabled></textarea>
       </div>
-      <footer class="statusbar"><span>Python · UTF-8</span><span id="revision">Revision 0</span></footer>
+      <div class="run-toolbar">
+        <label for="languageSelect">Language</label>
+        <select id="languageSelect">
+          <option value="python">Python 3.12</option>
+          <option value="javascript">JavaScript (Node.js 22)</option>
+          <option value="c">C (GCC 14)</option>
+          <option value="cpp">C++17 (G++ 14)</option>
+          <option value="java">Java 21</option>
+        </select>
+        <button id="runBtn" class="run-btn">▶ Run code</button>
+        <span class="run-hint">Docker sandbox · 8s limit</span>
+      </div>
+      <section class="console">
+        <div class="console-heading"><strong>CONSOLE</strong><span id="runStatus">Ready</span></div>
+        <label class="stdin-label" for="stdinInput">Program input (stdin)</label>
+        <textarea id="stdinInput" class="stdin-input" rows="2" placeholder="Optional input for input() / scanf / Scanner…"></textarea>
+        <pre id="output" class="output" aria-live="polite">Run your code to see output here.</pre>
+      </section>
+      <footer class="statusbar"><span id="languageStatus">Python · UTF-8</span><span id="revision">Revision 0</span></footer>
     </section>
   </main>
   <div id="toast" class="toast" role="status"></div>
