@@ -1,4 +1,5 @@
 """Run untrusted classroom code inside short-lived, network-isolated Docker containers."""
+import os
 import shutil
 import subprocess
 import tempfile
@@ -57,11 +58,29 @@ def run_code(language, source, stdin=""):
     with tempfile.TemporaryDirectory(prefix="codetogether-") as temp_dir:
         source_path = Path(temp_dir) / spec["filename"]
         source_path.write_text(source, encoding="utf-8")
+        os.chmod(temp_dir, 0o755)
+        os.chmod(source_path, 0o644)
+
+        # Pulling an image is a one-time setup step; keep it outside the run timeout.
+        try:
+            inspect = subprocess.run(
+                ["docker", "image", "inspect", spec["image"]],
+                capture_output=True, text=True, timeout=10, check=False,
+            )
+            if inspect.returncode != 0:
+                pull = subprocess.run(
+                    ["docker", "pull", spec["image"]],
+                    capture_output=True, text=True, timeout=180, check=False,
+                )
+                if pull.returncode != 0:
+                    detail = (pull.stderr or pull.stdout or "").strip()
+                    raise RunnerError("Could not download Docker image: " + detail[:1200])
+        except subprocess.TimeoutExpired as exc:
+            raise RunnerError("Docker image setup timed out. Check your internet connection and retry.") from exc
 
         command = [
             "docker", "run", "--rm", "--init",
             "--name", container_name,
-            "--pull=missing",
             "--network", "none",
             "--memory", "256m",
             "--memory-swap", "256m",
@@ -87,7 +106,7 @@ def run_code(language, source, stdin=""):
                 input=stdin,
                 text=True,
                 capture_output=True,
-                timeout=TIME_LIMIT_SECONDS + 25,
+                timeout=TIME_LIMIT_SECONDS + 2,
                 check=False,
             )
         except subprocess.TimeoutExpired:
