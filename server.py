@@ -1,25 +1,31 @@
 from flask import Flask, render_template, request, jsonify
 from flask_sock import Sock
-from threading import Lock
 from pathlib import Path
+from threading import Lock
 import json
+
+from runner import run_code, RunnerError
 
 app = Flask(__name__)
 sock = Sock(app)
 
 ROOM_FILE = Path("workspace.py")
+MAX_CODE_BYTES = 50_000
 DEFAULT_CODE = (
-    "# Welcome to CodeTogether!\n"
-    "# Open this page on another device on the same Wi-Fi network.\n\n"
-    "def greet(name):\n"
-    '    print(f"Hello, {name}!")\n'
-    "greet('world')\n"
+    "# Welcome to CodeTogether!\\n"
+    "# Share this editor with another device on your trusted LAN.\\n\\n"
+    "def greet(name):\\n"
+    '    print(f"Hello, {name}!")\\n'
+    "greet('world')\\n"
 )
 
 state_lock = Lock()
 clients_lock = Lock()
+run_lock = Lock()
 document = {"content": DEFAULT_CODE, "revision": 0}
-clients = {}  # websocket -> username
+clients = {}
+active_runs = 0
+MAX_CONCURRENT_RUNS = 2
 
 
 def safe_send(ws, payload):
@@ -40,9 +46,7 @@ def broadcast(payload, exclude=None):
         recipients = list(clients.items())
     dead = []
     for ws, _username in recipients:
-        if ws is exclude:
-            continue
-        if not safe_send(ws, payload):
+        if ws is not exclude and not safe_send(ws, payload):
             dead.append(ws)
     if dead:
         with clients_lock:
@@ -66,10 +70,40 @@ def save_document():
     content = data.get("content")
     if not isinstance(content, str):
         return jsonify({"error": "A text document is required."}), 400
+    if len(content.encode("utf-8")) > MAX_CODE_BYTES:
+        return jsonify({"error": "The document is too large (50 KB maximum)."}), 413
     with state_lock:
         document["content"] = content
         ROOM_FILE.write_text(content, encoding="utf-8")
     return jsonify({"status": "saved", "file": str(ROOM_FILE)})
+
+
+@app.post("/run")
+def execute_code():
+    global active_runs
+    data = request.get_json(silent=True) or {}
+    language = data.get("language")
+    source = data.get("code")
+    stdin = data.get("stdin", "")
+
+    if not isinstance(source, str) or not source.strip():
+        return jsonify({"error": "Write some code before running it."}), 400
+    if not isinstance(stdin, str):
+        return jsonify({"error": "Program input must be text."}), 400
+    if len(source.encode("utf-8")) > MAX_CODE_BYTES or len(stdin.encode("utf-8")) > 8_000:
+        return jsonify({"error": "Code limit is 50 KB and input limit is 8 KB."}), 413
+
+    with run_lock:
+        if active_runs >= MAX_CONCURRENT_RUNS:
+            return jsonify({"error": "The execution queue is busy. Try again shortly."}), 429
+        active_runs += 1
+    try:
+        return jsonify(run_code(language, source, stdin))
+    except RunnerError as exc:
+        return jsonify({"error": str(exc)}), 400
+    finally:
+        with run_lock:
+            active_runs -= 1
 
 
 @sock.route("/ws")
@@ -106,7 +140,7 @@ def websocket_connection(ws):
 
             elif kind == "edit" and joined:
                 content = message.get("content")
-                if not isinstance(content, str):
+                if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_CODE_BYTES:
                     continue
                 with state_lock:
                     document["content"] = content
@@ -132,5 +166,4 @@ def websocket_connection(ws):
 
 
 if __name__ == "__main__":
-    # 0.0.0.0 makes the server reachable by other devices on the LAN.
     app.run(host="0.0.0.0", port=5000, threaded=True, debug=False)
