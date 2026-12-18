@@ -27,8 +27,8 @@ function showToast(message) {
   setTimeout(() => toast.classList.remove("show"), 2400);
 }
 function updateLineNumbers() {
-  const count = editor.value.split("\\n").length;
-  lineNumbers.textContent = Array.from({length: count}, (_, i) => i + 1).join("\\n");
+  const count = editor.value.split("\n").length;
+  lineNumbers.textContent = Array.from({length: count}, (_, i) => i + 1).join("\n");
   lineNumbers.scrollTop = editor.scrollTop;
 }
 function setUsers(users) {
